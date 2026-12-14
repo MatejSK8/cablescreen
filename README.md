@@ -1,6 +1,7 @@
 # CableScreen
 
-**Use an iPad as a second monitor for Linux over a USB cable.** Open source under the MIT license.
+**Use an iPad as a second (external) monitor for Linux over a USB cable.** A free, open source
+alternative to Sidecar and Duet Display for Hyprland on Wayland, under the MIT license.
 
 > **Disclaimer:** this tool, its code and these instructions were written by an **AI agent** at the request
 > of the repository owner. It comes with no support. It has been tried on one computer and one iPad only. Use it **at your own risk**:
