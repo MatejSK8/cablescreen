@@ -13,7 +13,8 @@ Read README.md too; it has the details. Do not assume anything about their compu
 ## Steps
 
 1. **Check the system:** Linux with Hyprland (`hyprctl version`), AMD or Intel graphics (`ls /dev/dri`).
-   If either is missing, say so and stop: it will not work.
+   On KDE or GNOME follow the experimental section of the README instead and tell the person that nobody
+   has tried it. On anything else, or with NVIDIA only, say so and stop: it will not work.
 2. **Run the check** from the project folder and fix what says FAIL, one thing at a time:
    `PYTHONPATH=pc python3 -m ipad_monitor --check`
 3. **Install missing programs** (README section 1; package names differ between distributions).

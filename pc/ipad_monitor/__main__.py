@@ -7,10 +7,11 @@ import signal
 import subprocess
 import time
 
-from . import capture, hypr, usbmux
+from . import capture, hypr, portal, usbmux
 
 PORT = 47321
-PROGRAMS = ("hyprctl", "wf-recorder", "idevicepair")
+PROGRAMS = {"hyprland": ("hyprctl", "wf-recorder", "idevicepair"),
+            "portal": ("gst-launch-1.0", "idevicepair")}
 UNTRUSTED = "The iPad does not trust this computer. Unlock it and tap Trust."
 
 
@@ -37,8 +38,18 @@ def _options(argv):
     parser.add_argument("--scale", type=float, default=2, help="monitor scale")
     parser.add_argument("--position", default="auto-right", help="position, e.g. auto-right or 0x0")
     parser.add_argument("--device", help="VAAPI render node, e.g. /dev/dri/renderD128")
+    parser.add_argument("--backend", choices=("auto", "hyprland", "portal"), default="auto",
+                        help="portal is for KDE and GNOME (experimental)")
     parser.add_argument("--check", action="store_true", help="report what is ready and what is missing, then exit")
     return parser.parse_args(argv)
+
+
+def backend(choice: str, env=os.environ) -> str:
+    if choice != "auto":
+        return choice
+    desktop = env.get("XDG_CURRENT_DESKTOP", "").upper()
+    other = "KDE" in desktop or "GNOME" in desktop
+    return "portal" if other and "HYPRLAND_INSTANCE_SIGNATURE" not in env else "hyprland"
 
 
 def check(options) -> int:
@@ -50,15 +61,24 @@ def check(options) -> int:
         ok = ok and good
         print(f"{'OK  ' if good else 'FAIL'} {name}: {detail}")
 
-    missing = [p for p in PROGRAMS if not shutil.which(p)]
-    report("programs", not missing, "missing " + ", ".join(missing) if missing else ", ".join(PROGRAMS))
+    kind = backend(options.backend)
+    needed = PROGRAMS[kind]
+    missing = [p for p in needed if not shutil.which(p)]
+    report("programs", not missing, "missing " + ", ".join(missing) if missing else ", ".join(needed))
     device = options.device or capture.default_device()
     report("graphics", bool(device), device or "no AMD or Intel render node, try --device")
-    try:
-        hypr.use_running_session()
-        report("Hyprland", True, "running")
-    except (OSError, RuntimeError) as error:
-        report("Hyprland", False, str(error))
+    if kind == "portal":
+        try:
+            portal.DBus()
+            report("portal", True, "PyGObject and the session bus work (experimental backend)")
+        except Exception as error:  # a report, whatever goes wrong
+            report("portal", False, str(error))
+    else:
+        try:
+            hypr.use_running_session()
+            report("Hyprland", True, "running")
+        except (OSError, RuntimeError) as error:
+            report("Hyprland", False, str(error))
     try:
         devices = usbmux.list_devices()
     except usbmux.MuxError:
@@ -101,44 +121,67 @@ def main(argv: list[str] | None = None) -> int:
         print("ipad-monitor is already running.")
         return 1
     with held:
-        missing = [p for p in PROGRAMS if not shutil.which(p)]
+        kind = backend(options.backend)
+        missing = [p for p in PROGRAMS[kind] if not shutil.which(p)]
         if missing:
             print("Missing programs: " + ", ".join(missing) + ". See the README.")
             return 1
         device = options.device or capture.default_device()
-        if not device:
+        if not device and kind == "hyprland":
             print("No VAAPI graphics card (AMD or Intel) found. Try --device.")
             return 1
-        return run(options, device)
+        return run(options, device, kind)
 
 
-def run(options, device) -> int:
+def run(options, device, kind) -> int:
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, _stop)
     created, said = False, None
     scale = int(options.scale) if options.scale == int(options.scale) else options.scale
+    screen = None  # the portal session, for desktops without Hyprland
+
+    def remove():
+        screen.close() if kind == "portal" else hypr.remove()
+
     try:
         while True:
             try:
                 with _open_ipad() as sock:
-                    # On every connection: a Hyprland reload forgets the rule.
-                    hypr.use_running_session()
-                    created = True
-                    output = hypr.create(*options.size, options.fps, scale, options.position)
-                    print("Connected. Press Ctrl+C to stop.", flush=True)
-                    said = None
-                    capture.stream(sock, output, options.fps, device)
+                    if kind == "portal":
+                        screen = screen or portal.default_screen()
+                        target, fd = screen.open()
+                        created = True
+                        try:
+                            print("Connected. Press Ctrl+C to stop.", flush=True)
+                            said = None
+                            capture.pump(sock, portal.command(fd, target, options.fps), (fd,))
+                        except RuntimeError:
+                            screen.close()  # sharing may have been ended; start over
+                            raise
+                        finally:
+                            os.close(fd)
+                    else:
+                        # On every connection: a Hyprland reload forgets the rule.
+                        hypr.use_running_session()
+                        created = True
+                        output = hypr.create(*options.size, options.fps, scale, options.position)
+                        print("Connected. Press Ctrl+C to stop.", flush=True)
+                        said = None
+                        capture.stream(sock, output, options.fps, device)
             except (usbmux.MuxError, OSError, RuntimeError, subprocess.CalledProcessError) as error:
                 message = str(error) if isinstance(error, (usbmux.MuxError, RuntimeError)) \
                     else "Connection lost, reconnecting."
                 # The iPad is gone or the app is closed: give the windows back.
                 if created and isinstance(error, usbmux.MuxError):
-                    hypr.remove()
+                    remove()
                     created = False
                 if message != said:
                     print(message, flush=True)
                     said = message
                 time.sleep(1)
+    except portal.Refused as refusal:
+        print(f"{refusal} Run the command again to be asked once more.", flush=True)
+        return 0
     except KeyboardInterrupt:
         return 0
     finally:
@@ -146,7 +189,7 @@ def run(options, device) -> int:
             signal.signal(number, signal.SIG_IGN)  # do not interrupt the clean up
         if created:
             try:
-                hypr.remove()
+                remove()
             except (OSError, subprocess.CalledProcessError):
                 print("Could not remove the virtual monitor: hyprctl output remove IPAD")
 

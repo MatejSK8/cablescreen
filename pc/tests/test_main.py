@@ -171,3 +171,75 @@ def test_check_says_what_is_missing(world, monkeypatch, capsys):
     assert app.main(["--check"]) == 1
     out = capsys.readouterr().out
     assert "FAIL graphics" in out and "FAIL iPad" in out
+
+
+@pytest.mark.parametrize("env,expected", [
+    ({"XDG_CURRENT_DESKTOP": "KDE"}, "portal"),
+    ({"XDG_CURRENT_DESKTOP": "GNOME"}, "portal"),
+    ({"XDG_CURRENT_DESKTOP": "Hyprland"}, "hyprland"),
+    ({"XDG_CURRENT_DESKTOP": "KDE", "HYPRLAND_INSTANCE_SIGNATURE": "x"}, "hyprland"),
+    ({}, "hyprland"),
+])
+def test_backend_follows_the_desktop(env, expected):
+    assert app.backend("auto", env) == expected
+    assert app.backend("portal", env) == "portal"
+
+
+def test_portal_backend_streams_and_gives_the_screen_back(world, monkeypatch):
+    log = []
+
+    class Screen:
+        def open(self):
+            log.append("open")
+            return "path=1", os.open(os.devnull, os.O_RDONLY)
+
+        def close(self):
+            log.append("close")
+
+    def pump(sock, command, pass_fds):
+        log.append(("pump", command[0], len(pass_fds)))
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(app.portal, "default_screen", Screen)
+    monkeypatch.setattr(app.capture, "pump", pump)
+    assert app.main(["--backend", "portal"]) == 0
+    assert log == ["open", ("pump", "gst-launch-1.0", 1), "close"]
+    assert not any(e[0] == "create" for e in world if isinstance(e, tuple))
+
+
+def portal_world(monkeypatch, pump, open_error=None):
+    log = []
+
+    class Screen:
+        def open(self):
+            log.append("open")
+            if open_error:
+                raise open_error
+            return "path=1", os.open(os.devnull, os.O_RDONLY)
+
+        def close(self):
+            log.append("close")
+
+    monkeypatch.setattr(app.portal, "default_screen", Screen)
+    monkeypatch.setattr(app.capture, "pump", pump)
+    return log
+
+
+def test_refused_screen_sharing_is_not_asked_again(world, monkeypatch, capsys):
+    log = portal_world(monkeypatch, None, app.portal.Refused("Screen sharing was not allowed."))
+    assert app.main(["--backend", "portal"]) == 0  # 0: the service must not restart and ask again
+    assert log == ["open"]
+    assert "not allowed" in capsys.readouterr().out
+
+
+def test_ended_screen_sharing_starts_a_new_session(world, monkeypatch):
+    failures = [RuntimeError("gst-launch-1.0 stopped:")]
+
+    def pump(*_):
+        if failures:
+            raise failures.pop()
+        raise KeyboardInterrupt
+
+    log = portal_world(monkeypatch, pump)
+    assert app.main(["--backend", "portal"]) == 0
+    assert log == ["open", "close", "open", "close"]

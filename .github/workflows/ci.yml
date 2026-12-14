@@ -11,6 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install pytest && python -m pytest pc -q
+      - name: The KDE pipeline only uses properties that exist
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq gstreamer1.0-tools gstreamer1.0-pipewire >/dev/null
+          gst-inspect-1.0 pipewiresrc > props.txt
+          for name in fd path target-object keepalive-time do-timestamp; do
+            grep -qE "^  $name " props.txt || { echo "pipewiresrc has no $name"; cat props.txt; exit 1; }
+          done
 
   ios:
     runs-on: macos-latest

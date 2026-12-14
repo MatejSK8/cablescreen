@@ -36,10 +36,14 @@ def _read(pipe, queue):
 
 
 def stream(sock, output: str, fps: int, device: str) -> None:
+    pump(sock, command(output, fps, device))
+
+
+def pump(sock, recorder_command: list[str], pass_fds: tuple[int, ...] = ()) -> None:
     """Runs until the socket fails (OSError) or the recorder ends (RuntimeError)."""
     queue = FrameQueue()
     with tempfile.TemporaryFile() as errors:
-        recorder = subprocess.Popen(command(output, fps, device), stdin=subprocess.DEVNULL,
+        recorder = subprocess.Popen(recorder_command, pass_fds=pass_fds, stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=errors)
         reader = threading.Thread(target=_read, args=(recorder.stdout, queue), daemon=True)
         reader.start()
@@ -53,7 +57,7 @@ def stream(sock, output: str, fps: int, device: str) -> None:
                     print(f"sent {sent}/s, dropped {queue.dropped - dropped}/s", flush=True)
                     sent, reported, dropped = 0, time.monotonic(), queue.dropped
             errors.seek(0)
-            raise RuntimeError("wf-recorder stopped:\n" + errors.read().decode(errors="replace")[-2000:])
+            raise RuntimeError(f"{recorder_command[0]} stopped:\n" + errors.read().decode(errors="replace")[-2000:])
         finally:
             recorder.kill()
             recorder.wait()

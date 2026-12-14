@@ -19,7 +19,8 @@ virtual monitor → H.264 (VAAPI) ── USB ──→  Monitor app, full screen
 **Setting it up with an AI agent?** Point it at this folder and ask it to set CableScreen up. It should
 follow [AGENTS.md](AGENTS.md).
 
-**Hyprland only for now.** It does not work on KDE, GNOME, Sway or X11.
+**This branch adds experimental KDE Plasma support. Nobody has run it on KDE yet.** If you try it, please
+open an issue with what happened. GNOME uses the same path and is just as untested. Sway and X11 do not work.
 
 **Display only for now.** Touch and Apple Pencil are not sent to the computer; use its mouse and keyboard.
 
@@ -30,6 +31,24 @@ follow [AGENTS.md](AGENTS.md).
 - **AMD or Intel** graphics with hardware H.264 encoding (VAAPI). It will not work with NVIDIA alone.
 - An **iPad with iPadOS 17 or newer** and a USB data cable.
 - A free Apple ID. No paid developer account and no Mac.
+
+## KDE Plasma and GNOME (experimental)
+
+It uses the desktop's screen sharing portal to create a virtual monitor, and GStreamer to encode it. The
+parts for Hyprland below (`wf-recorder`, `--size`, `--scale`, `--position`) do not apply.
+
+```sh
+git checkout kde
+# Fedora:
+sudo dnf install gstreamer1-plugins-base-tools gstreamer1-plugins-bad-free pipewire-gstreamer \
+    python3-gobject usbmuxd libimobiledevice-utils
+PYTHONPATH=pc python3 -m ipad_monitor --check
+PYTHONPATH=pc python3 -m ipad_monitor
+```
+
+- The first run shows a screen sharing dialog. Allow it; the permission is remembered.
+- Set the resolution, scale and position of the new monitor in your desktop's display settings.
+- If it fails, `--backend portal` forces this path. Attach the full output to your issue.
 
 ## 1. Programs on the computer
 
