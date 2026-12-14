@@ -30,7 +30,7 @@ button, and fingers as a touchscreen. This part is new and has had little testin
 
 - Linux with **Hyprland**. Tested on Fedora 43 with Hyprland 0.56 and a Lua config. An old style
   `hyprland.conf` should work too, but nobody has tried it yet.
-- **AMD or Intel** graphics with hardware H.264 encoding (VAAPI). It will not work with NVIDIA alone.
+- **AMD or Intel** graphics with hardware H.264 encoding (VAAPI). An NVIDIA card next to it is fine; NVIDIA as the only graphics is not.
 - An **iPad with iPadOS 17 or newer** and a USB data cable.
 - A free Apple ID. No paid developer account and no Mac.
 
