@@ -19,6 +19,8 @@ virtual monitor → H.264 (VAAPI) ── USB ──→  Monitor app, full screen
 **Setting it up with an AI agent?** Point it at this folder and ask it to set CableScreen up. It should
 follow [AGENTS.md](AGENTS.md).
 
+**Hyprland only for now.** It does not work on KDE, GNOME, Sway or X11.
+
 **Display only for now.** Touch and Apple Pencil are not sent to the computer; use its mouse and keyboard.
 
 ## Requirements
