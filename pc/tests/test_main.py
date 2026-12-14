@@ -47,6 +47,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(app.hypr, "remove", lambda: events.append("remove"))
     monkeypatch.setattr(app.hypr, "use_running_session", lambda: None, raising=False)
     monkeypatch.setattr(app.capture, "default_device", lambda: "/dev/dri/renderD128")
+    monkeypatch.setattr(app.inject, "create", lambda: None, raising=False)
     waits = iter(range(50))
 
     def sleep(_):
@@ -171,3 +172,41 @@ def test_check_says_what_is_missing(world, monkeypatch, capsys):
     assert app.main(["--check"]) == 1
     out = capsys.readouterr().out
     assert "FAIL graphics" in out and "FAIL iPad" in out
+
+
+class Injector:
+    def __init__(self, log):
+        self.log = log
+
+    def handle(self, *message):
+        self.log.append(message)
+
+    def release(self):
+        self.log.append("release")
+
+
+def test_input_is_wired_to_the_monitor_and_released(world, monkeypatch):
+    log = []
+    monkeypatch.setattr(app.inject, "create", lambda: Injector(log))
+    monkeypatch.setattr(app.hypr, "map_input", lambda names: log.append(("map", tuple(names))))
+
+    def stream(sock, output, fps, device, on_message=None):
+        on_message(18, b"\x01")
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(app.capture, "stream", stream)
+    assert app.main([]) == 0
+    assert log == [("map", ("cablescreen-pencil", "cablescreen-touch")), (18, b"\x01"), "release"]
+
+
+def test_without_evdev_it_is_still_a_monitor(world, monkeypatch, capsys):
+    def missing():
+        raise ImportError("No module named 'evdev'")
+
+    def stream(sock, output, fps, device):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(app.inject, "create", missing)
+    monkeypatch.setattr(app.capture, "stream", stream)
+    assert app.main([]) == 0
+    assert "python3-evdev" in capsys.readouterr().out

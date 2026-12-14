@@ -59,5 +59,17 @@ def create(width, height, fps, scale, position, run=subprocess.run) -> str:
     return NAME
 
 
+def map_input(names, run=subprocess.run) -> None:
+    """Make the tablet and the touchscreen cover the virtual monitor, not the whole desktop."""
+    for name in names:
+        rule = f'hl.device({{name="{name}", output="{NAME}"}})'
+        try:
+            reply = _hyprctl(run, "eval", rule)
+        except RuntimeError as error:
+            reply = str(error)
+        if reply != "ok":  # hyprlang config
+            _hyprctl(run, "keyword", f"device[{name}]:output", NAME)
+
+
 def remove(run=subprocess.run) -> None:
     _hyprctl(run, "output", "remove", NAME)

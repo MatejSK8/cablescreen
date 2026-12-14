@@ -1,6 +1,7 @@
 """Record one output with wf-recorder and push its frames down the socket."""
 import glob
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -8,7 +9,7 @@ import threading
 import time
 
 from .h264 import Splitter, is_keyframe
-from .protocol import VIDEO, pack
+from .protocol import VIDEO, Reader, pack
 from .queue import FrameQueue
 
 
@@ -35,7 +36,23 @@ def _read(pipe, queue):
     queue.close()
 
 
-def stream(sock, output: str, fps: int, device: str) -> None:
+def _listen(sock, on_message, stop):
+    """Pencil and touch messages coming back from the iPad."""
+    reader = Reader()
+    while not stop.is_set():
+        try:
+            data = sock.recv(4096)
+            if not data:
+                return
+            for message in reader.feed(data):
+                on_message(*message)
+        except TimeoutError:
+            continue  # nobody is touching the iPad
+        except (OSError, ValueError):
+            return
+
+
+def stream(sock, output: str, fps: int, device: str, on_message=None) -> None:
     """Runs until the socket fails (OSError) or the recorder ends (RuntimeError)."""
     queue = FrameQueue()
     with tempfile.TemporaryFile() as errors:
@@ -43,8 +60,12 @@ def stream(sock, output: str, fps: int, device: str) -> None:
                                     stdout=subprocess.PIPE, stderr=errors)
         reader = threading.Thread(target=_read, args=(recorder.stdout, queue), daemon=True)
         reader.start()
+        stop = threading.Event()
+        listener = threading.Thread(target=_listen, args=(sock, on_message, stop), daemon=True)
         try:
             sock.settimeout(5)
+            if on_message:
+                listener.start()
             sent, reported, dropped = 0, time.monotonic(), 0
             while (frame := queue.pop()) is not None:
                 sock.sendall(pack(VIDEO, frame))
@@ -55,6 +76,13 @@ def stream(sock, output: str, fps: int, device: str) -> None:
             errors.seek(0)
             raise RuntimeError("wf-recorder stopped:\n" + errors.read().decode(errors="replace")[-2000:])
         finally:
+            stop.set()
+            if listener.is_alive():
+                try:
+                    sock.shutdown(socket.SHUT_RD)  # wake it up now, not after the timeout
+                except OSError:
+                    pass
+                listener.join()
             recorder.kill()
             recorder.wait()
             reader.join()

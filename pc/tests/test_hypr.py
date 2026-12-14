@@ -111,3 +111,10 @@ def test_failing_hyprctl_says_why():
 
     with pytest.raises(RuntimeError, match="no socket"):
         hypr.create(1, 1, 60, 1, "0x0", run=run)
+
+
+def test_pencil_and_touch_are_bound_to_the_virtual_monitor():
+    calls, run = fake(["IPAD"])
+    hypr.map_input(["cablescreen-pencil", "cablescreen-touch"], run=run)
+    assert [c[1] for c in calls] == ["eval", "eval"]
+    assert 'name="cablescreen-pencil"' in calls[0][2] and 'output="IPAD"' in calls[0][2]

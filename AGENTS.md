@@ -16,7 +16,8 @@ Read README.md too; it has the details. Do not assume anything about their compu
    If either is missing, say so and stop: it will not work.
 2. **Run the check** from the project folder and fix what says FAIL, one thing at a time:
    `PYTHONPATH=pc python3 -m ipad_monitor --check`
-3. **Install missing programs** (README section 1; package names differ between distributions).
+3. **Install missing programs** (README section 1; package names differ between distributions). Pencil and
+   touch also need `python-evdev` and write access to `/dev/uinput`; ask before adding a udev rule.
 4. **Ask which iPad they have** and pick `--size` from the table in README section 4.
 5. **The app** (README sections 2 and 3). Use the IPA from the latest release (`gh release download`). Build
    it in a fork only if the person changed the code or prefers that.

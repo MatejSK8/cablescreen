@@ -7,7 +7,7 @@ import signal
 import subprocess
 import time
 
-from . import capture, hypr, usbmux
+from . import capture, hypr, inject, usbmux
 
 PORT = 47321
 PROGRAMS = ("hyprctl", "wf-recorder", "idevicepair")
@@ -112,10 +112,19 @@ def main(argv: list[str] | None = None) -> int:
         return run(options, device)
 
 
+def _injector():
+    try:
+        return inject.create()
+    except (ImportError, OSError) as error:
+        print(f"Touch and Pencil are off ({error}). Install python3-evdev and allow /dev/uinput.", flush=True)
+        return None
+
+
 def run(options, device) -> int:
     for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, _stop)
     created, said = False, None
+    pencil = _injector()  # once: the devices live as long as the program
     scale = int(options.scale) if options.scale == int(options.scale) else options.scale
     try:
         while True:
@@ -127,7 +136,14 @@ def run(options, device) -> int:
                     output = hypr.create(*options.size, options.fps, scale, options.position)
                     print("Connected. Press Ctrl+C to stop.", flush=True)
                     said = None
-                    capture.stream(sock, output, options.fps, device)
+                    if pencil:
+                        hypr.map_input([inject.PEN_NAME, inject.TOUCH_NAME])
+                    try:
+                        back = {"on_message": pencil.handle} if pencil else {}
+                        capture.stream(sock, output, options.fps, device, **back)
+                    finally:
+                        if pencil:
+                            pencil.release()
             except (usbmux.MuxError, OSError, RuntimeError, subprocess.CalledProcessError) as error:
                 message = str(error) if isinstance(error, (usbmux.MuxError, RuntimeError)) \
                     else "Connection lost, reconnecting."

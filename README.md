@@ -14,6 +14,7 @@ USB cable only: no Wi-Fi is needed, the computer opens no port and nothing is st
 ```
 Linux (Hyprland)                                iPad
 virtual monitor → H.264 (VAAPI) ── USB ──→  Monitor app, full screen
+virtual tablet and touchscreen ←── USB ───  Pencil and fingers
 ```
 
 **Setting it up with an AI agent?** Point it at this folder and ask it to set CableScreen up. It should
@@ -22,7 +23,8 @@ follow [AGENTS.md](AGENTS.md).
 **Hyprland only for now.** It does not work on Sway or X11. There is experimental KDE Plasma and GNOME
 support on the [`kde` branch](../../tree/kde) that nobody has tried yet; testers are welcome.
 
-**Display only for now.** Touch and Apple Pencil are not sent to the computer; use its mouse and keyboard.
+**Touch and Apple Pencil work too** (new in 2.0): pressure and tilt, hover, Pencil Pro squeeze as the right
+button, and fingers as a touchscreen. This part is new and has had little testing on real hardware.
 
 ## Requirements
 
@@ -37,13 +39,24 @@ support on the [`kde` branch](../../tree/kde) that nobody has tried yet; testers
 Fedora:
 
 ```sh
-sudo dnf install wf-recorder usbmuxd libimobiledevice-utils python3 git
+sudo dnf install wf-recorder usbmuxd libimobiledevice-utils python3 python3-evdev git
 ```
 
 On Fedora, H.264 encoding on AMD needs the driver from [RPM Fusion](https://rpmfusion.org/):
 `sudo dnf swap mesa-va-drivers mesa-va-drivers-freeworld`. For Intel install `intel-media-driver`.
 
-Other distributions need the same tools: `wf-recorder`, `usbmuxd`, `idevicepair`, Python 3.10+.
+Other distributions need the same tools: `wf-recorder`, `usbmuxd`, `idevicepair`, Python 3.10+, and
+`python-evdev` for Pencil and touch.
+
+Pencil and touch create virtual input devices, so your user needs write access to `/dev/uinput`. Fedora
+desktops usually have it. If the program says it does not, add a udev rule and log in again:
+
+```sh
+echo 'KERNEL=="uinput", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-uinput.rules
+sudo udevadm control --reload && sudo udevadm trigger /dev/uinput
+```
+
+Without it, or without `python-evdev`, the second monitor still works.
 
 Then:
 
@@ -117,7 +130,7 @@ return to the laptop) and it comes back once you reconnect.
 | `--position` | `auto-right` | where the monitor sits, e.g. `0x0` |
 | `--device` | detected | VAAPI render node, e.g. `/dev/dri/renderD128` |
 
-Tap the iPad screen to hide the fps counter in the corner.
+The fps counter in the corner hides after 10 seconds.
 
 | iPad | `--size` |
 |---|---|
@@ -128,6 +141,12 @@ Tap the iPad screen to hide the fps counter in the corner.
 | iPad Pro 11" (M4 and newer) | `2420x1668` |
 | iPad Pro 12.9", iPad Air 13" | `2732x2048` |
 | iPad Pro 13" (M4 and newer) | `2752x2064` |
+
+## Drawing with the Pencil
+
+Pressure only shows in apps that support a graphics tablet, such as Xournal++, Krita or Inkscape
+(calligraphy tool). The line follows the pen with a small delay, because the picture travels back through
+the video stream. While the Pencil is near the screen, fingers are ignored so a resting hand does not click.
 
 ## 5. Optional: start automatically
 

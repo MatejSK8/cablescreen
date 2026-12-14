@@ -33,6 +33,11 @@ final class Receiver {
         drop()
     }
 
+    /// Already framed input going back to the computer; dropped when nobody is connected.
+    func send(_ message: Data) {
+        connection?.send(content: message, completion: .idempotent)
+    }
+
     private func listen() {
         let parameters = NWParameters.tcp
         parameters.requiredInterfaceType = .loopback

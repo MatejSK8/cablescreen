@@ -31,7 +31,14 @@ final class ReceiverTests: XCTestCase {
     private func connect() -> NWConnection {
         let ready = expectation(description: "connected")
         let connection = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
-        connection.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        connection.stateUpdateHandler = { [weak connection] state in
+            switch state {
+            case .ready: ready.fulfill()
+            // The listener may not be listening yet; try again instead of waiting for a network change.
+            case .waiting: DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { connection?.restart() }
+            default: break
+            }
+        }
         connection.start(queue: .main)
         wait(for: [ready], timeout: 5)
         return connection
@@ -61,6 +68,19 @@ final class ReceiverTests: XCTestCase {
         expectClosed(connect())
         deliver("two", over: first)
         first.cancel()
+    }
+
+    func testInputGoesBackOverTheSameConnection() {
+        let computer = connect()
+        deliver("frame", over: computer)
+        let arrived = expectation(description: "input")
+        computer.receive(minimumIncompleteLength: 6, maximumLength: 64) { data, _, _, _ in
+            XCTAssertEqual(data, InputMessage.squeeze(true))
+            arrived.fulfill()
+        }
+        receiver.send(InputMessage.squeeze(true))
+        wait(for: [arrived], timeout: 5)
+        computer.cancel()
     }
 
     func testSilentConnectionIsDroppedAndNextOneWorks() {
