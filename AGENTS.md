@@ -18,7 +18,8 @@ Read README.md too; it has the details. Do not assume anything about their compu
    `PYTHONPATH=pc python3 -m ipad_monitor --check`
 3. **Install missing programs** (README section 1; package names differ between distributions).
 4. **Ask which iPad they have** and pick `--size` from the table in README section 4.
-5. **The app** (README sections 2 and 3). You can help with the fork and the GitHub Actions run (`gh`).
+5. **The app** (README sections 2 and 3). Use the IPA from the latest release (`gh release download`). Build
+   it in a fork only if the person changed the code or prefers that.
    Only the person can do these: connect and unlock the iPad, tap Trust, sign in with their Apple ID in the
    installer, turn on Developer Mode, and open the app.
 6. **Try it:** `PYTHONPATH=pc python3 -m ipad_monitor --size WxH`. A monitor named `IPAD` appears

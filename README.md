@@ -50,7 +50,10 @@ cd cablescreen
 
 ## 2. Get the app (IPA file)
 
-Apple only allows iPad apps to be built on macOS. GitHub does it for free:
+**The easy way:** download `Monitor-unsigned.ipa` from the [latest release](../../releases/latest) and go to
+step 3. It was built by GitHub Actions from this source code.
+
+**Or build it yourself,** for example after changing the code. Apple only allows iPad apps to be built on macOS. GitHub does it for free:
 
 1. **Fork** this repository on GitHub.
 2. Open the **Actions** tab of your fork and enable workflows.
