@@ -12,7 +12,8 @@ Read README.md too; it has the details. Do not assume anything about their compu
 
 ## Steps
 
-1. **Check the system:** Linux with Hyprland (`hyprctl version`), AMD or Intel graphics (`ls /dev/dri`).
+1. **Check the system:** Linux with Hyprland (`hyprctl version`), AMD or Intel graphics (`lspci`; laptops with an
+   NVIDIA card usually have one too, and that is fine).
    If either is missing, say so and stop: it will not work.
 2. **Run the check** from the project folder and fix what says FAIL, one thing at a time:
    `PYTHONPATH=pc python3 -m ipad_monitor --check`
